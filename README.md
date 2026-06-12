@@ -1,75 +1,101 @@
-# React + TypeScript + Vite
+# 非公式真冬ちゃん集会 ナンバリング画像ジェネレーター
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+VRChatグループ「非公式真冬ちゃん集会」のステッカーへ、開催回数などの文字を合成する静的Webサイトです。
 
-Currently, two official plugins are available:
+入力内容はブラウザ内のCanvasで処理され、背景が透明な1024 x 1024 PNGとしてダウンロードできます。画像や入力内容を外部サーバーへ送信する処理はありません。
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 機能
 
-## React Compiler
+- 任意の1行文字列をステッカー右上の白帯へ表示
+- `#`の自動付与を切り替え
+- 文字をSN Pro Boldで時計回りに15度回転
+- 長い文字列を白帯に収まるよう自動縮小
+- 「余白なし」と「余白あり」の出力を切り替え
+- 1024 x 1024の透過PNGを即時プレビュー
+- 生成したPNGをブラウザからダウンロード
+- PC・スマートフォン向けのレスポンシブ表示
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+## 余白モード
 
-Note: This will impact Vite dev & build performances.
+| モード | 動作 |
+| --- | --- |
+| 余白なし（初期値） | 元PNGの透明領域を除き、ステッカー本体を縦横比を維持したまま最大表示します。 |
+| 余白あり | 元PNGの透明領域を含む1667 x 1250全体を、拡大・切り抜きせず1024 x 1024内へ縮小して中央配置します。 |
 
-## Expanding the ESLint configuration
+どちらのモードも出力キャンバス自体は透明な1024 x 1024です。
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## 技術構成
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- React 19
+- TypeScript
+- Vite 8
+- MUI 9 / Emotion
+- Vitest
+- Canvas 2D API
+- [SN Pro - Google Fonts](https://fonts.google.com/specimen/SN%2BPro)
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## 必要環境
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Vite 8の要件に合わせ、次のいずれかのNode.jsを使用してください。
+
+- Node.js `^20.19.0`
+- Node.js `>=22.12.0`
+
+開発確認にはNode.js 22.13.0とnpm 11.4.2を使用しています。
+
+## 開発手順
+
+依存関係をインストールします。
+
+```bash
+npm ci
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+開発サーバーを起動します。
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run dev
 ```
+
+Viteが表示したURLをブラウザで開きます。
+
+## テストとビルド
+
+```bash
+# 単体テスト
+npm test
+
+# 単体テストを監視モードで実行
+npm run test:watch
+
+# ESLint
+npm run lint
+
+# 型チェックとプロダクションビルド
+npm run build
+
+# ビルド結果をローカルで確認
+npm run preview
+```
+
+ビルド成果物は`dist/`へ出力されます。
+
+## 静的配信
+
+`vite.config.ts`の`base`は`./`に設定されています。`dist/`の内容をGitHub Pages、Cloudflare Pages、Netlifyなどの静的ホスティングへ配置できます。
+
+このリポジトリには特定サービス向けの自動デプロイ設定は含めていません。
+
+## ネットワーク依存
+
+SN ProはGoogle Fontsから実行時に取得します。初回表示時にフォントを取得できない場合、誤ったフォントで画像を生成しないようダウンロードを無効化してエラーを表示します。
+
+SN Proに収録されていない文字は、ブラウザの`system-ui`または`sans-serif`フォントで描画されます。
+
+## 設計資料
+
+Canvasの座標や画像変換、文字フィット処理の詳細は[docs/design.md](docs/design.md)を参照してください。
+
+## 免責
+
+このサイトはVRChatグループ「非公式真冬ちゃん集会」のための非公式ツールです。

@@ -1,121 +1,311 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded'
+import ImageRoundedIcon from '@mui/icons-material/ImageRounded'
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Container,
+  FormControlLabel,
+  Paper,
+  Stack,
+  Switch,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material'
+import stickerUrl from './assets/sticker.png'
+import {
+  CANVAS_SIZE,
+  DEFAULT_MARGIN_MODE,
+  buildDisplayText,
+  createDownloadFilename,
+  renderSticker,
+  type MarginMode,
+} from './lib/stickerRenderer'
 import './App.css'
 
+type ResourceStatus = 'loading' | 'ready' | 'error'
+
+const FONT_LOAD_SPEC = '700 160px "SN Pro"'
+const FONT_SAMPLE = '#0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+
+function loadImage(source: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.decoding = 'async'
+    image.onload = () => resolve(image)
+    image.onerror = () => reject(new Error('ステッカー画像を読み込めませんでした。'))
+    image.src = source
+  })
+}
+
 function App() {
-  const [count, setCount] = useState(0)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [value, setValue] = useState('12')
+  const [includeHash, setIncludeHash] = useState(true)
+  const [marginMode, setMarginMode] =
+    useState<MarginMode>(DEFAULT_MARGIN_MODE)
+  const [image, setImage] = useState<HTMLImageElement | null>(null)
+  const [resourceStatus, setResourceStatus] =
+    useState<ResourceStatus>('loading')
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const displayText = useMemo(
+    () => buildDisplayText(value, includeHash),
+    [includeHash, value],
+  )
+
+  useEffect(() => {
+    let isActive = true
+
+    const prepareResources = async () => {
+      try {
+        const [loadedImage, loadedFonts] = await Promise.all([
+          loadImage(stickerUrl),
+          document.fonts.load(FONT_LOAD_SPEC, FONT_SAMPLE),
+        ])
+        await document.fonts.ready
+
+        if (loadedFonts.length === 0) {
+          throw new Error(
+            'SN Proを読み込めませんでした。インターネット接続を確認してください。',
+          )
+        }
+
+        if (isActive) {
+          setImage(loadedImage)
+          setResourceStatus('ready')
+          setErrorMessage(null)
+        }
+      } catch (error) {
+        if (isActive) {
+          setResourceStatus('error')
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : '画像生成の準備中にエラーが発生しました。',
+          )
+        }
+      }
+    }
+
+    void prepareResources()
+
+    return () => {
+      isActive = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (resourceStatus !== 'ready' || image === null) {
+      return
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      const context = canvasRef.current?.getContext('2d')
+      if (!context) {
+        setErrorMessage('Canvasを利用できないブラウザです。')
+        return
+      }
+
+      try {
+        renderSticker(context, image, displayText, marginMode)
+        setErrorMessage(null)
+      } catch {
+        setErrorMessage('プレビューの生成に失敗しました。')
+      }
+    })
+
+    return () => window.cancelAnimationFrame(frameId)
+  }, [displayText, image, marginMode, resourceStatus])
+
+  const handleDownload = () => {
+    const canvas = canvasRef.current
+    if (!canvas || !image || resourceStatus !== 'ready') {
+      return
+    }
+
+    const context = canvas.getContext('2d')
+    if (!context) {
+      setErrorMessage('Canvasを利用できないブラウザです。')
+      return
+    }
+
+    renderSticker(context, image, displayText, marginMode)
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setErrorMessage('PNG画像の生成に失敗しました。')
+        return
+      }
+
+      const objectUrl = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = createDownloadFilename(displayText)
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0)
+    }, 'image/png')
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <Box component="main" className="app-shell">
+      <Container maxWidth="lg">
+        <Stack className="page-heading" spacing={1.5}>
+          <Chip
+            className="unofficial-chip"
+            label="UNOFFICIAL"
+            size="small"
+          />
+          <Typography component="h1" variant="h3">
+            真冬ちゃん集会
+            <Box component="span" className="heading-break">
+              ナンバリング画像ジェネレーター
+            </Box>
+          </Typography>
+          <Typography color="text.secondary">
+            回数や好きな文字を入力して、ステッカー画像を作成できます。
+            画像処理はすべてブラウザ内で行われます。
+          </Typography>
+        </Stack>
+
+        <Box className="generator-layout">
+          <Paper className="settings-panel">
+            <Stack spacing={3}>
+              <Box>
+                <Typography component="h2" variant="h5" gutterBottom>
+                  ナンバリング設定
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  入力内容は右上の白い帯に表示されます。
+                </Typography>
+              </Box>
+
+              <TextField
+                fullWidth
+                label="表示する文字"
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                placeholder="12"
+                helperText={`プレビュー: ${displayText || '文字なし'}`}
+              />
+
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={includeHash}
+                    onChange={(event) => setIncludeHash(event.target.checked)}
+                  />
+                }
+                label="先頭に # を付ける"
+              />
+
+              <Box>
+                <Typography
+                  id="margin-mode-label"
+                  variant="subtitle2"
+                  gutterBottom
+                >
+                  画像の余白
+                </Typography>
+                <ToggleButtonGroup
+                  exclusive
+                  fullWidth
+                  color="primary"
+                  value={marginMode}
+                  aria-labelledby="margin-mode-label"
+                  onChange={(_, nextMode: MarginMode | null) => {
+                    if (nextMode) {
+                      setMarginMode(nextMode)
+                    }
+                  }}
+                >
+                  <ToggleButton value="trimmed">余白なし</ToggleButton>
+                  <ToggleButton value="original">余白あり</ToggleButton>
+                </ToggleButtonGroup>
+                <Typography
+                  className="mode-description"
+                  variant="caption"
+                  color="text.secondary"
+                >
+                  {marginMode === 'trimmed'
+                    ? '透明部分を除き、ステッカーを枠内へ大きく表示します。'
+                    : '元画像の透明部分を含めて、全体を枠内へ収めます。'}
+                </Typography>
+              </Box>
+
+              <Alert severity="info" icon={<ImageRoundedIcon />}>
+                出力画像は背景が透明な1024 × 1024 PNGです。
+              </Alert>
+
+              {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
+
+              <Button
+                size="large"
+                variant="contained"
+                startIcon={<DownloadRoundedIcon />}
+                disabled={resourceStatus !== 'ready'}
+                onClick={handleDownload}
+              >
+                PNGをダウンロード
+              </Button>
+            </Stack>
+          </Paper>
+
+          <Paper className="preview-panel">
+            <Stack
+              direction="row"
+              spacing={2}
+              sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+            >
+              <Box>
+                <Typography component="h2" variant="h5">
+                  プレビュー
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  ダウンロード画像と同じ比率で表示しています。
+                </Typography>
+              </Box>
+              <Chip label="1024 × 1024" variant="outlined" />
+            </Stack>
+
+            <Box className="canvas-frame">
+              <canvas
+                ref={canvasRef}
+                width={CANVAS_SIZE}
+                height={CANVAS_SIZE}
+                role="img"
+                aria-label={`${displayText || '文字なし'}のステッカープレビュー`}
+              />
+              {resourceStatus === 'loading' && (
+                <Stack
+                  className="preview-loading"
+                  spacing={1.5}
+                  sx={{ alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <CircularProgress size={32} />
+                  <Typography variant="body2" color="text.secondary">
+                    画像とフォントを読み込んでいます
+                  </Typography>
+                </Stack>
+              )}
+            </Box>
+          </Paper>
+        </Box>
+
+        <Typography
+          component="footer"
+          className="page-footer"
+          variant="caption"
+          color="text.secondary"
         >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          このサイトはVRChatグループ「非公式真冬ちゃん集会」のための非公式ツールです。
+        </Typography>
+      </Container>
+    </Box>
   )
 }
 
