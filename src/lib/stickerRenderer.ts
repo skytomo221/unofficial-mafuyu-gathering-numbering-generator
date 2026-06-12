@@ -1,5 +1,5 @@
 export const CANVAS_SIZE = 1024
-export const ROTATION_DEGREES = 15
+export const ROTATION_DEGREES = 11.25
 export const ROTATION_RADIANS = (ROTATION_DEGREES * Math.PI) / 180
 export const TEXT_COLOR = '#4e649a'
 export const DEFAULT_MARGIN_MODE: MarginMode = 'trimmed'
@@ -51,13 +51,13 @@ export const TRIMMED_SOURCE: Rect = {
 }
 
 const TEXT_SOURCE_CENTER: Point = {
-  x: 1270,
+  x: 1250,
   y: 455,
 }
 
 const TEXT_SOURCE_MAX_WIDTH = 540
 const TEXT_SOURCE_MAX_HEIGHT = 230
-const TEXT_SOURCE_MAX_FONT_SIZE = 160
+const TEXT_SOURCE_MAX_FONT_SIZE = 200
 const FONT_STACK = '"SN Pro", system-ui, sans-serif'
 
 export function getImagePlacement(mode: MarginMode): ImagePlacement {

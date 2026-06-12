@@ -45,9 +45,9 @@ describe('image placement', () => {
     const trimmedText = getTextPlacement('trimmed')
     const originalText = getTextPlacement('original')
 
-    expect(trimmedText.center.x).toBeCloseTo(806.14, 1)
+    expect(trimmedText.center.x).toBeCloseTo(792.4, 1)
     expect(trimmedText.center.y).toBeCloseTo(376.27, 1)
-    expect(originalText.center.x).toBeCloseTo(780.13, 1)
+    expect(originalText.center.x).toBeCloseTo(767.85, 1)
     expect(originalText.center.y).toBeCloseTo(407.57, 1)
   })
 })
@@ -59,8 +59,8 @@ describe('numbering text', () => {
     expect(buildDisplayText('', true)).toBe('')
   })
 
-  it('uses a clockwise 15 degree rotation', () => {
-    expect(ROTATION_DEGREES).toBe(15)
+  it('uses a clockwise 11.25 degree rotation', () => {
+    expect(ROTATION_DEGREES).toBe(11.25)
 
     const bounds = getRotatedBounds({ width: 200, height: 100 })
     expect(bounds.width).toBeGreaterThan(200)
@@ -70,7 +70,7 @@ describe('numbering text', () => {
   it('shrinks long text until its rotated bounds fit', () => {
     const fontSize = fitFontSize(
       (size) => ({ width: size * 8, height: size }),
-      160,
+      200,
       540,
       230,
     )
@@ -79,7 +79,7 @@ describe('numbering text', () => {
       height: fontSize,
     })
 
-    expect(fontSize).toBeLessThan(160)
+    expect(fontSize).toBeLessThan(200)
     expect(bounds.width).toBeLessThanOrEqual(540.001)
     expect(bounds.height).toBeLessThanOrEqual(230.001)
   })

@@ -155,13 +155,8 @@ function App() {
     <Box component="main" className="app-shell">
       <Container maxWidth="lg">
         <Stack className="page-heading" spacing={1.5}>
-          <Chip
-            className="unofficial-chip"
-            label="UNOFFICIAL"
-            size="small"
-          />
           <Typography component="h1" variant="h3">
-            真冬ちゃん集会
+            非公式真冬ちゃん集会
             <Box component="span" className="heading-break">
               ナンバリング画像ジェネレーター
             </Box>
