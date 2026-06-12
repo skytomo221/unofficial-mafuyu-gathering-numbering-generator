@@ -80,11 +80,13 @@ npm run preview
 
 ビルド成果物は`dist/`へ出力されます。
 
-## 静的配信
+## GitHub Pagesへのデプロイ
 
-`vite.config.ts`の`base`は`./`に設定されています。`dist/`の内容をGitHub Pages、Cloudflare Pages、Netlifyなどの静的ホスティングへ配置できます。
+`.github/workflows/deploy-pages.yml`により、`main`ブランチへのpush時にLint、テスト、ビルドを実行し、成功した`dist/`をGitHub Pagesへデプロイします。
 
-このリポジトリには特定サービス向けの自動デプロイ設定は含めていません。
+初回のみGitHubリポジトリの「Settings」>「Pages」>「Build and deployment」>「Source」で「GitHub Actions」を選択してください。Actionsタブから手動実行することもできます。
+
+`vite.config.ts`の`base`は`./`に設定されているため、プロジェクトPagesのサブパスでもアセットを読み込めます。
 
 ## ネットワーク依存
 
