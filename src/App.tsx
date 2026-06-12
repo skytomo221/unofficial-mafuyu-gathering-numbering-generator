@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from 'react'
+import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
 import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded'
 import ImageRoundedIcon from '@mui/icons-material/ImageRounded'
 import {
@@ -43,6 +50,22 @@ function loadImage(source: string): Promise<HTMLImageElement> {
   })
 }
 
+function createPngBlob(dataUrl: string): Blob {
+  const encodedData = dataUrl.slice(dataUrl.indexOf(',') + 1)
+  const binaryData = window.atob(encodedData)
+  const bytes = new Uint8Array(binaryData.length)
+
+  for (let index = 0; index < binaryData.length; index += 1) {
+    bytes[index] = binaryData.charCodeAt(index)
+  }
+
+  return new Blob([bytes], { type: 'image/png' })
+}
+
+function createPngFile(dataUrl: string, filename: string): File {
+  return new File([createPngBlob(dataUrl)], filename, { type: 'image/png' })
+}
+
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [value, setValue] = useState('12')
@@ -53,6 +76,8 @@ function App() {
   const [resourceStatus, setResourceStatus] =
     useState<ResourceStatus>('loading')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null)
+  const [copySucceeded, setCopySucceeded] = useState(false)
 
   const displayText = useMemo(
     () => buildDisplayText(value, includeHash),
@@ -114,8 +139,10 @@ function App() {
 
       try {
         renderSticker(context, image, displayText, marginMode)
+        setPreviewDataUrl(canvasRef.current?.toDataURL('image/png') ?? null)
         setErrorMessage(null)
       } catch {
+        setPreviewDataUrl(null)
         setErrorMessage('プレビューの生成に失敗しました。')
       }
     })
@@ -149,6 +176,62 @@ function App() {
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0)
     }, 'image/png')
+  }
+
+  const handleCopy = async () => {
+    if (!previewDataUrl) {
+      return
+    }
+
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+      setErrorMessage(
+        'このブラウザでは画像コピーを利用できません。PNGをダウンロードしてください。',
+      )
+      return
+    }
+
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'image/png': createPngBlob(previewDataUrl),
+        }),
+      ])
+      setCopySucceeded(true)
+      setErrorMessage(null)
+      window.setTimeout(() => setCopySucceeded(false), 1600)
+    } catch {
+      setErrorMessage(
+        '画像をコピーできませんでした。ブラウザのクリップボード権限を確認してください。',
+      )
+    }
+  }
+
+  const handlePreviewDragStart = (event: DragEvent<HTMLImageElement>) => {
+    if (!previewDataUrl) {
+      event.preventDefault()
+      return
+    }
+
+    try {
+      const filename = createDownloadFilename(displayText)
+      const file = createPngFile(previewDataUrl, filename)
+      const { dataTransfer } = event
+
+      dataTransfer.effectAllowed = 'copy'
+      dataTransfer.setData(
+        'DownloadURL',
+        `image/png:${filename}:${previewDataUrl}`,
+      )
+
+      try {
+        dataTransfer.items.add(file)
+      } catch {
+        // The native image drag data remains available if File items are rejected.
+      }
+    } catch {
+      event.preventDefault()
+      setErrorMessage('ドラッグ用PNG画像の生成に失敗しました。')
+    }
   }
 
   return (
@@ -240,6 +323,16 @@ function App() {
 
               <Button
                 size="large"
+                variant="outlined"
+                startIcon={<ContentCopyRoundedIcon />}
+                disabled={!previewDataUrl}
+                onClick={() => void handleCopy()}
+              >
+                {copySucceeded ? 'コピーしました' : '画像をコピー'}
+              </Button>
+
+              <Button
+                size="large"
                 variant="contained"
                 startIcon={<DownloadRoundedIcon />}
                 disabled={resourceStatus !== 'ready'}
@@ -270,11 +363,21 @@ function App() {
             <Box className="canvas-frame">
               <canvas
                 ref={canvasRef}
+                className="render-canvas"
                 width={CANVAS_SIZE}
                 height={CANVAS_SIZE}
-                role="img"
-                aria-label={`${displayText || '文字なし'}のステッカープレビュー`}
+                aria-hidden="true"
               />
+              {previewDataUrl && (
+                <img
+                  className="preview-image"
+                  src={previewDataUrl}
+                  alt={`${displayText || '文字なし'}のステッカープレビュー`}
+                  draggable
+                  onDragStart={handlePreviewDragStart}
+                  aria-describedby="preview-drag-hint"
+                />
+              )}
               {resourceStatus === 'loading' && (
                 <Stack
                   className="preview-loading"
@@ -288,6 +391,14 @@ function App() {
                 </Stack>
               )}
             </Box>
+            <Typography
+              id="preview-drag-hint"
+              className="drag-hint"
+              variant="caption"
+              color="text.secondary"
+            >
+              画像をドラッグ＆ドロップできます。貼り付ける場合は「画像をコピー」を使用してください。
+            </Typography>
           </Paper>
         </Box>
 

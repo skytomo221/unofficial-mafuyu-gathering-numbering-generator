@@ -53,6 +53,7 @@
 .canvas-frame {
   position: relative;
   overflow: hidden;
+  aspect-ratio: 1;
   margin-top: 24px;
   border: 1px solid rgb(78 100 154 / 18%);
   border-radius: 12px;
@@ -71,10 +72,26 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 60%);
 }
 
-.canvas-frame canvas {
+.render-canvas {
+  display: none;
+}
+
+.preview-image {
   display: block;
   width: 100%;
   height: auto;
+  cursor: grab;
+  user-select: none;
+}
+
+.preview-image:active {
+  cursor: grabbing;
+}
+
+.drag-hint {
+  display: block;
+  margin-top: 8px;
+  text-align: center;
 }
 
 .preview-loading {
